@@ -42,7 +42,7 @@ void setMotors(int RL, int RR, int BL, int B_R)
     RL = constrain(RL, PWM_MIN, PWM_MAX);
     RR = constrain(RR, PWM_MIN, PWM_MAX);
     BL = constrain(BL, 1400, 1600);
-    B_R = constrain(BR, 1400, 1600);
+    B_R = constrain(B_R, 1400, 1600);
 
     ledcWriteChannel(
         REAR_LEFT_CHANNEL,
