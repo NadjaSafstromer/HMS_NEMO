@@ -1,0 +1,93 @@
+#include <Wire.h> 
+#include <SparkFun_u-blox_GNSS_v3.h> // Official SparkFun GPS library (v3)
+#include <Adafruit_Sensor.h> 
+#include <Adafruit_BNO055.h>          // Official BNO055 IMU library
+#include <utility/imumaths.h> 
+
+// UART hacia la Raspberry Pi
+#define PI_TX_PIN 4   // ESP32 TX -> RX de la Pi
+#define PI_RX_PIN 5   // ESP32 RX <- TX de la Pi
+#define PI_BAUD   115200
+
+SFE_UBLOX_GNSS myGNSS; 
+Adafruit_BNO055 myIMU = Adafruit_BNO055(55, 0x28); 
+
+unsigned long lastTime = 0; 
+
+// Global variables to store sensor data
+float orientacionX = 0;
+float orientacionY = 0;
+float orientacionZ = 0;
+long latitud = 0;
+long longitud = 0;
+
+void setup() { 
+  Serial.begin(115200); 
+  while (!Serial); 
+
+  // UART hacia la Raspberry Pi
+  Serial1.begin(PI_BAUD, SERIAL_8N1, PI_RX_PIN, PI_TX_PIN);
+
+  // 1. Start the shared I2C bus
+  Wire.begin(20, 21);  
+  delay(2000); // Wait for the sensors to become stable
+  
+  Wire.setClock(100000);
+  Serial.println("Escaneando I2C...");
+  for (uint8_t a = 1; a < 127; a++) {
+    Wire.beginTransmission(a);
+    if (Wire.endTransmission() == 0) Serial.printf("Encontrado: 0x%02X\n", a);
+  }
+  Serial.println("Fin del escaneo");
+
+  // 2. Start the SparkFun GPS
+  if (myGNSS.begin() == false) { 
+    Serial.println("GPS NEO-M9N not found! Check the breadboard."); 
+    while (1); 
+  } 
+  myGNSS.setI2COutput(COM_TYPE_UBX); 
+  myGNSS.saveConfigSelective(VAL_CFG_SUBSEC_IOPORT); 
+
+  // 3. Start the Adafruit BNO055 orientation sensor
+  if (!myIMU.begin()) { 
+    Serial.println("BNO055 sensor not found! Check the breadboard."); 
+    while (1); 
+  } 
+
+  Serial.println("System initialized with I2C and UART!"); 
+} 
+
+void loop() { 
+  // Read the BNO055 orientation continuously
+  sensors_event_t event; 
+  myIMU.getEvent(&event); 
+  orientacionX = event.orientation.x;
+  orientacionY = event.orientation.y;
+  orientacionZ = event.orientation.z;
+
+  // Print sensor data to the Serial Monitor for testing
+  Serial.print("IMU -> X:"); Serial.print(orientacionX);
+  Serial.print(" Y:"); Serial.print(orientacionY);
+  Serial.print(" Z:"); Serial.print(orientacionZ); 
+
+  // Read GPS data every 1 second
+  if (millis() - lastTime > 1000) { 
+    lastTime = millis(); 
+    latitud = myGNSS.getLatitude(); 
+    longitud = myGNSS.getLongitude(); 
+     
+    Serial.print(" | GPS -> Lat: "); Serial.print(latitud / 10000000.0, 6);
+    Serial.print(" Long: "); Serial.println(longitud / 10000000.0, 6);
+    
+    // --- SEND DATA OVER UART TO RASPBERRY PI ---
+    Serial1.print(latitud / 10000000.0, 7);
+    Serial1.print(",");
+    Serial1.println(longitud / 10000000.0, 7);   // termina en "\r\n"
+    Serial.println(" -> [UART] GPS coordinates sent.");
+
+  } else { 
+    Serial.println(); 
+  } 
+
+  delay(100); 
+}
