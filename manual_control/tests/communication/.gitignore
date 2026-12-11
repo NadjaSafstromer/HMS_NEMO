@@ -1,0 +1,13 @@
+# PlatformIO build files
+.pio/
+
+# VS Code configuration
+.vscode/
+
+# Python generated files
+__pycache__/
+*.pyc
+
+# Python virtual environments
+.venv/
+venv/
