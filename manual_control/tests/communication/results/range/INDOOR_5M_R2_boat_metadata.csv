@@ -1,0 +1,22 @@
+parameter,value
+test_id,INDOOR_5M_R2
+date,2026-12-11T16:39:52.914128
+distance_m,5.0
+run,3
+environment,ABB MATSAL
+obstacles,LINE OF SIGHT
+port,COM3
+logger_ready,True
+stopped_manually,True
+data_quality,OK
+expected_packets,1000
+total_received,751
+unique_received,751
+duplicates,0
+missing_expected_sequences,249
+min_rx_gap_ms,63.582
+mean_rx_gap_ms,132.53531333333333
+max_rx_gap_ms,1699.971
+rx_gaps_ge_500_ms,15
+error_count,0
+errors,
