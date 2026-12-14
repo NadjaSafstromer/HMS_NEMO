@@ -1,0 +1,18 @@
+parameter,value
+test_id,INDOOR_10M_R3
+date,2026-12-11T16:57:57.933898
+distance_m,10.0
+run,7
+environment,ABB MATSAL
+obstacles,LINE OF SIGHT
+port,COM4
+test_completed,True
+data_quality,OK
+target_packets,1000
+target_frequency_hz,10.0
+actual_frequency_hz,9.998170584978029
+ack_timeout_ms,1000.0
+packets_sent,1000
+valid_ack_received,579
+round_trip_loss_percent,42.1
+errors,
