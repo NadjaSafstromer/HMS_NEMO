@@ -4,7 +4,7 @@ date,2026-12-11T17:06:55.520839
 distance_m,15.0
 run,10
 environment,ABB MATSAL
-obstacles,LLINE OF SIGHT
+obstacles,LINE OF SIGHT
 port,COM4
 test_completed,True
 data_quality,OK

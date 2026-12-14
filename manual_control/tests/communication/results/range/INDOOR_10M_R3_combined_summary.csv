@@ -1,0 +1,38 @@
+parameter,value
+test_id,INDOOR_10M_R3
+distance_m,10.0
+run,7
+environment,ABB MATSAL
+obstacles,LINE OF SIGHT
+target_packets,1000
+packets_sent,1000
+land_tx_confirmed,1000
+boat_packets_received,684
+valid_ack_received,579
+forward_packets_missing,316
+round_trip_packets_missing,421
+ack_missing_after_boat_rx,105
+late_or_invalid_ack,0
+forward_loss_percent,31.6
+round_trip_loss_percent,42.1
+conditional_ack_loss_percent,15.350877192982455
+boat_duplicates,0
+ack_duplicates,0
+actual_frequency_hz,9.998170584978029
+rtt_samples,579
+min_rtt_ms,10.355
+mean_rtt_ms,13.037385146804835
+median_rtt_ms,11.586
+p95_rtt_ms,15.432
+max_rtt_ms,215.571
+std_rtt_ms,10.606219401280745
+mean_jitter_ms,1.9258552278820376
+min_rx_gap_ms,30.894
+mean_rx_gap_ms,146.14992093704245
+max_rx_gap_ms,899.669
+rx_gaps_ge_500_ms,14
+longest_consecutive_missing,8
+data_quality,OK
+status,FAIL
+failed_criteria,forward_loss; round_trip_loss; max_rtt; receive_gaps
+errors,
