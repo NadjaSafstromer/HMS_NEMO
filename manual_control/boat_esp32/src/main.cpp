@@ -72,10 +72,74 @@ bool commandActive = false;
 unsigned long lastStepTime = 0;
 
 // Communication safety
-const unsigned long COMMAND_TIMEOUT = 500;
+// Temporary timeout for stationary bench testing.
+// Restore to 500 ms before operational testing.
+const unsigned long COMMAND_TIMEOUT = 5000;
 unsigned long lastCommandTime = 0;
 bool failsafeActive = true;
 
+// Status feedback configuration
+const unsigned long STATUS_INTERVAL = 500;
+unsigned long lastStatusTime = 0;
+
+// Latest received and applied commands
+char lastReceivedKey = '-';
+char appliedKey = 'x';
+
+// Latest requested PWM outputs
+int pwmRearLeft = 1500;
+int pwmRearRight = 1500;
+int pwmBowLeft = 1500;
+int pwmBowRight = 1500;
+
+// Send status feedback to the Land ESP32
+void sendStatus() {
+    char message[100];
+
+    int messageLength = snprintf(
+        message,
+        sizeof(message),
+        "STATUS,%c,%c,%d,%d,%d,%d,%d",
+        lastReceivedKey,
+        appliedKey,
+        failsafeActive ? 1 : 0,
+        pwmRearLeft,
+        pwmRearRight,
+        pwmBowLeft,
+        pwmBowRight
+    );
+
+    if (messageLength <= 0 ||
+        messageLength >= sizeof(message)) {
+        return;
+    }
+
+    uint8_t packet[105];
+
+    // Thyone-I broadcast request
+    packet[0] = 0x02;
+    packet[1] = 0x06;
+    packet[2] = messageLength & 0xFF;
+    packet[3] = (messageLength >> 8) & 0xFF;
+
+    memcpy(&packet[4], message, messageLength);
+
+    // Calculate checksum
+    uint8_t checksum = 0;
+
+    for (int i = 0; i < 4 + messageLength; i++) {
+        checksum ^= packet[i];
+    }
+
+    packet[4 + messageLength] = checksum;
+
+    size_t packetLength = 5 + messageLength;
+
+    // Avoid waiting for space in the UART transmit buffer
+    if (setebos.availableForWrite() >= packetLength) {
+        setebos.write(packet, packetLength);
+    }
+}
 
 // Calculate and display motor outputs
 void updateMotors(char key) {
@@ -94,6 +158,14 @@ void updateMotors(char key) {
         motors.bowLeft,
         motors.bowRight
     );
+
+    // Store the latest requested motor outputs
+    appliedKey = key;
+
+    pwmRearLeft = motors.rearLeft;
+    pwmRearRight = motors.rearRight;
+    pwmBowLeft = motors.bowLeft;
+    pwmBowRight = motors.bowRight;
 
     Serial.println("--------------------");
 
@@ -365,6 +437,9 @@ void processPacket(const uint8_t* packet, size_t length) {
     if (key == 'w' || key == 's' || key == 'a' ||
         key == 'd' || key == 'x' || key == 'r') {
 
+        // Store the latest valid received command
+        lastReceivedKey = key;
+ 
         // Check timeout before accepting a new command
         checkCommunicationTimeout();
 
@@ -458,6 +533,12 @@ void loop() {
     updateAcceleration();
     updateDeceleration();
     updateDirectionChange();
+
+    // Periodic status feedback
+    if (millis() - lastStatusTime >= STATUS_INTERVAL) {
+        lastStatusTime = millis();
+        sendStatus();
+    }
 
     static unsigned long lastPrint = 0;
 

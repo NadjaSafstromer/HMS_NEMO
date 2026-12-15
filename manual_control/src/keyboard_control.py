@@ -12,7 +12,8 @@ DECEL_DURATION = 3.5
 esp32 = serial.Serial(
     SERIAL_PORT,
     BAUD_RATE,
-    timeout=1
+    timeout=0,
+    write_timeout=0.1
 )
 
 time.sleep(3)
@@ -32,6 +33,17 @@ previous_command = "x"
 decel_start = None
 movement_blocked = True
 
+# Boat feedback monitoring
+FEEDBACK_TIMEOUT = 2.0
+
+receive_buffer = bytearray()
+last_feedback_time = None
+feedback_connected = False
+feedback_start_time = time.monotonic()
+feedback_warning_printed = False
+
+last_printed_command = None
+
 MOVEMENT_KEYS = (
     pygame.K_w,
     pygame.K_UP,
@@ -44,9 +56,126 @@ MOVEMENT_KEYS = (
 )
 
 
+
 def send_command(command):
+    global last_printed_command
+
     esp32.write((command + "\n").encode("utf-8"))
-    print("Sent:", command)
+
+    # Only print when the command changes
+    if command != last_printed_command:
+        print(f"[LAND] Sent command: {command}")
+        last_printed_command = command
+
+def process_feedback(message):
+    global last_feedback_time
+    global feedback_connected
+    global feedback_warning_printed
+
+    if not message.startswith("STATUS,"):
+        return
+
+    parts = message.split(",")
+
+    if len(parts) != 8:
+        return
+
+    try:
+        received = parts[1]
+        applied = parts[2]
+        failsafe = int(parts[3])
+
+        rear_left = int(parts[4])
+        rear_right = int(parts[5])
+        bow_left = int(parts[6])
+        bow_right = int(parts[7])
+
+    except ValueError:
+        return
+
+    # Validate status fields
+    if received not in ("-", "w", "s", "a", "d", "x", "r"):
+        return
+
+    if applied not in ("w", "s", "a", "d", "x"):
+        return
+
+    if failsafe not in (0, 1):
+        return
+
+    if not (
+        1200 <= rear_left <= 1800
+        and 1200 <= rear_right <= 1800
+        and 1400 <= bow_left <= 1600
+        and 1400 <= bow_right <= 1600
+    ):
+        return
+
+    last_feedback_time = time.monotonic()
+
+    if not feedback_connected:
+        print("[BOAT] Feedback connected")
+
+    feedback_connected = True
+    feedback_warning_printed = False
+
+    control_status = (
+        "BLOCKED / FAILSAFE"
+        if failsafe
+        else "ENABLED"
+    )
+
+    print(
+        f"[BOAT] Received: {received} | "
+        f"Applied: {applied} | "
+        f"Control: {control_status} | "
+        f"RL: {rear_left} | "
+        f"RR: {rear_right} | "
+        f"BL: {bow_left} | "
+        f"BR: {bow_right}"
+    )
+
+def read_feedback():
+    global feedback_connected
+    global feedback_warning_printed
+
+    # Read available data without blocking
+    available = min(esp32.in_waiting, 1024)
+
+    if available > 0:
+        receive_buffer.extend(esp32.read(available))
+
+    # Process complete lines
+    while b"\n" in receive_buffer:
+        line, _, remaining = receive_buffer.partition(b"\n")
+
+        receive_buffer[:] = remaining
+
+        message = line.decode(
+            "utf-8",
+            errors="replace"
+        ).strip()
+
+        process_feedback(message)
+
+    # Prevent unlimited buffer growth
+    if len(receive_buffer) > 2048:
+        receive_buffer.clear()
+
+    # Monitor feedback timeout
+    reference_time = (
+        last_feedback_time
+        if last_feedback_time is not None
+        else feedback_start_time
+    )
+
+    if time.monotonic() - reference_time >= FEEDBACK_TIMEOUT:
+
+        feedback_connected = False
+
+        if not feedback_warning_printed:
+            print("[WARNING] No feedback from Boat ESP32")
+            feedback_warning_printed = True
 
 
 print("HMS NEMO Keyboard Controller Ready")
@@ -135,6 +264,9 @@ try:
             last_send = current_time
 
         previous_command = command
+
+        # Read status feedback from Boat ESP32
+        read_feedback()
 
         # Update controller window
         screen.fill((25, 30, 40))
